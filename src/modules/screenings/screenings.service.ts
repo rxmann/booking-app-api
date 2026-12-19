@@ -1,5 +1,9 @@
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { AppException, ResourceNotFoundException, ValidationException } from '../common/exceptions/index.js';
+import {
+  AppException,
+  ResourceNotFoundException,
+  ValidationException,
+} from '../common/exceptions/index.js';
 import { pageArgs, paginated } from '../common/pagination/paginated.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateScreeningDto } from './dto/create-screening.dto.js';
@@ -23,7 +27,13 @@ export class ScreeningsService {
           endsAt: true,
           price: true,
           movie: { select: { id: true, title: true } },
-          auditorium: { select: { id: true, name: true, theatre: { select: { id: true, name: true } } } },
+          auditorium: {
+            select: {
+              id: true,
+              name: true,
+              theatre: { select: { id: true, name: true } },
+            },
+          },
         },
       }),
       this.prisma.screening.count({ where }),
@@ -41,7 +51,13 @@ export class ScreeningsService {
         price: true,
         createdAt: true,
         movie: { select: { id: true, title: true, durationMin: true } },
-        auditorium: { select: { id: true, name: true, theatre: { select: { id: true, name: true } } } },
+        auditorium: {
+          select: {
+            id: true,
+            name: true,
+            theatre: { select: { id: true, name: true } },
+          },
+        },
       },
     });
     if (!screening) throw new ResourceNotFoundException('Screening', id);
@@ -62,7 +78,8 @@ export class ScreeningsService {
         AND: [{ startsAt: { lt: endsAt } }, { endsAt: { gt: startsAt } }],
       },
     });
-    if (overlap) throw new AppException('Auditorium already booked in this time slot', HttpStatus.CONFLICT);
+    if (overlap)
+      throw new AppException('Auditorium already booked in this time slot', HttpStatus.CONFLICT);
 
     return this.prisma.screening.create({
       data: {
@@ -72,7 +89,14 @@ export class ScreeningsService {
         endsAt,
         price: dto.price,
       },
-      select: { id: true, startsAt: true, endsAt: true, price: true, movieId: true, auditoriumId: true },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        price: true,
+        movieId: true,
+        auditoriumId: true,
+      },
     });
   }
 
@@ -89,7 +113,9 @@ export class ScreeningsService {
     await this.assertRefsExist(dto.movieId, dto.auditoriumId);
 
     if (dto.auditoriumId && dto.auditoriumId !== existing.auditoriumId) {
-      const bookings = await this.prisma.booking.count({ where: { screeningId: id } });
+      const bookings = await this.prisma.booking.count({
+        where: { screeningId: id },
+      });
       if (bookings > 0) {
         throw new AppException(
           'Cannot move a screening with existing bookings to another auditorium',
@@ -105,7 +131,8 @@ export class ScreeningsService {
         AND: [{ startsAt: { lt: endsAt } }, { endsAt: { gt: startsAt } }],
       },
     });
-    if (overlap) throw new AppException('Auditorium already booked in this time slot', HttpStatus.CONFLICT);
+    if (overlap)
+      throw new AppException('Auditorium already booked in this time slot', HttpStatus.CONFLICT);
 
     return this.prisma.screening.update({
       where: { id },
@@ -116,7 +143,14 @@ export class ScreeningsService {
         endsAt,
         ...(dto.price !== undefined && { price: dto.price }),
       },
-      select: { id: true, startsAt: true, endsAt: true, price: true, movieId: true, auditoriumId: true },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        price: true,
+        movieId: true,
+        auditoriumId: true,
+      },
     });
   }
 
@@ -126,13 +160,22 @@ export class ScreeningsService {
 
   private async assertRefsExist(movieId?: number, auditoriumId?: number) {
     const [movie, auditorium] = await Promise.all([
-      movieId ? this.prisma.movie.findUnique({ where: { id: movieId }, select: { id: true } }) : null,
+      movieId
+        ? this.prisma.movie.findUnique({
+            where: { id: movieId },
+            select: { id: true },
+          })
+        : null,
       auditoriumId
-        ? this.prisma.auditorium.findUnique({ where: { id: auditoriumId }, select: { id: true } })
+        ? this.prisma.auditorium.findUnique({
+            where: { id: auditoriumId },
+            select: { id: true },
+          })
         : null,
     ]);
     if (movieId && !movie) throw new ResourceNotFoundException('Movie', movieId);
-    if (auditoriumId && !auditorium) throw new ResourceNotFoundException('Auditorium', auditoriumId);
+    if (auditoriumId && !auditorium)
+      throw new ResourceNotFoundException('Auditorium', auditoriumId);
   }
 
   async remove(id: number) {
@@ -142,14 +185,19 @@ export class ScreeningsService {
     });
     if (!screening) throw new ResourceNotFoundException('Screening', id);
     if (screening._count.bookings > 0) {
-      throw new AppException('Cannot delete a screening with existing bookings', HttpStatus.CONFLICT);
+      throw new AppException(
+        'Cannot delete a screening with existing bookings',
+        HttpStatus.CONFLICT,
+      );
     }
 
     await this.prisma.screening.delete({ where: { id } });
   }
 
   async findTheatresForMovie(movieId: number) {
-    const movie = await this.prisma.movie.findUnique({ where: { id: movieId } });
+    const movie = await this.prisma.movie.findUnique({
+      where: { id: movieId },
+    });
     if (!movie) throw new ResourceNotFoundException('Movie', movieId);
 
     const screenings = await this.prisma.screening.findMany({
@@ -157,7 +205,13 @@ export class ScreeningsService {
       select: {
         auditorium: {
           select: {
-            theatre: { select: { id: true, name: true, address: { select: { line1: true, city: true } } } },
+            theatre: {
+              select: {
+                id: true,
+                name: true,
+                address: { select: { line1: true, city: true } },
+              },
+            },
           },
         },
       },
@@ -213,7 +267,10 @@ export class ScreeningsService {
       .then((rows) => new Set(rows.map((r) => r.seatId)));
 
     const seats = await this.prisma.seat.findMany({
-      where: { auditoriumId: screening.auditoriumId, status: { not: 'DELETED' } },
+      where: {
+        auditoriumId: screening.auditoriumId,
+        status: { not: 'DELETED' },
+      },
       orderBy: [{ row: 'asc' }, { number: 'asc' }],
       select: { id: true, row: true, number: true, type: true, status: true },
     });

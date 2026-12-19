@@ -43,7 +43,9 @@ export function applyResponseEnvelopes(document: OpenAPIObject): OpenAPIObject {
 
         if (code >= 400) {
           response.content = {
-            [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+            [JSON_TYPE]: {
+              schema: { $ref: '#/components/schemas/ErrorResponse' },
+            },
           };
         } else if (code >= 200 && code < 300 && code !== 204) {
           const payload = response.content?.[JSON_TYPE]?.schema ?? {

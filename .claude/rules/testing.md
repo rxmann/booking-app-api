@@ -24,9 +24,7 @@ Use `Promise.all` for simultaneous requests; assert exactly one success and the 
 
 ```ts
 const results = await Promise.all(
-  Array.from({ length: 5 }, () =>
-    request(app).post('/api/v1/bookings').send(payload),
-  ),
+    Array.from({ length: 5 }, () => request(app).post("/api/v1/bookings").send(payload)),
 );
 expect(results.filter((r) => r.status === 201)).toHaveLength(1);
 expect(results.filter((r) => r.status === 409)).toHaveLength(4);

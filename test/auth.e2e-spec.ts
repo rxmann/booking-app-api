@@ -131,9 +131,7 @@ describe('Auth (e2e)', () => {
     });
 
     it('401 — request without a token is rejected', () => {
-      return request(app.getHttpServer())
-        .get('/api/v1/auth/profile')
-        .expect(401);
+      return request(app.getHttpServer()).get('/api/v1/auth/profile').expect(401);
     });
 
     it('401 — request with a tampered token is rejected', () => {

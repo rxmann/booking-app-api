@@ -12,13 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiParam,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AdminGuard } from '../auth/guards/admin.guard.js';
 import { CreateScreeningDto } from './dto/create-screening.dto.js';
 import { ListScreeningsQueryDto } from './dto/list-screenings-query.dto.js';
@@ -31,8 +25,13 @@ export class ScreeningsController {
   constructor(private readonly screenings: ScreeningsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List screenings (paginated), optionally filtered by movie' })
-  @ApiResponse({ status: 200, description: 'Paginated screenings: { items, total, page, limit, totalPages }' })
+  @ApiOperation({
+    summary: 'List screenings (paginated), optionally filtered by movie',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated screenings: { items, total, page, limit, totalPages }',
+  })
   findAll(@Query() query: ListScreeningsQueryDto) {
     return this.screenings.findAll(query);
   }
@@ -47,9 +46,14 @@ export class ScreeningsController {
   }
 
   @Get(':id/seats')
-  @ApiOperation({ summary: 'List seats for a screening with availability status' })
+  @ApiOperation({
+    summary: 'List seats for a screening with availability status',
+  })
   @ApiParam({ name: 'id', type: Number })
-  @ApiResponse({ status: 200, description: 'Array of seats with available flag' })
+  @ApiResponse({
+    status: 200,
+    description: 'Array of seats with available flag',
+  })
   @ApiResponse({ status: 404, description: 'Screening not found' })
   findSeats(@Param('id', ParseIntPipe) id: number) {
     return this.screenings.findSeats(id);
@@ -64,7 +68,10 @@ export class ScreeningsController {
   @ApiResponse({ status: 400, description: 'startsAt must be before endsAt' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden — admin only' })
-  @ApiResponse({ status: 409, description: 'Auditorium already booked in this time slot' })
+  @ApiResponse({
+    status: 409,
+    description: 'Auditorium already booked in this time slot',
+  })
   create(@Body() dto: CreateScreeningDto) {
     return this.screenings.create(dto);
   }
@@ -79,7 +86,10 @@ export class ScreeningsController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden — admin only' })
   @ApiResponse({ status: 404, description: 'Screening not found' })
-  @ApiResponse({ status: 409, description: 'Auditorium already booked in this time slot' })
+  @ApiResponse({
+    status: 409,
+    description: 'Auditorium already booked in this time slot',
+  })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateScreeningDto) {
     return this.screenings.update(id, dto);
   }
@@ -88,7 +98,9 @@ export class ScreeningsController {
   @UseGuards(AdminGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete a screening (admin) — must have no bookings' })
+  @ApiOperation({
+    summary: 'Delete a screening (admin) — must have no bookings',
+  })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 204, description: 'Deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })

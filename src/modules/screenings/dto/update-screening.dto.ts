@@ -24,7 +24,7 @@ export class UpdateScreeningDto {
   @IsDateString()
   endsAt?: string;
 
-  @ApiPropertyOptional({ example: 350.00, minimum: 0 })
+  @ApiPropertyOptional({ example: 350.0, minimum: 0 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)

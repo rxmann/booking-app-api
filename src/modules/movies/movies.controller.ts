@@ -14,7 +14,10 @@ export class MoviesController {
 
   @Get()
   @ApiOperation({ summary: 'List movies (paginated)' })
-  @ApiResponse({ status: 200, description: 'Paginated movies: { items, total, page, limit, totalPages }' })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated movies: { items, total, page, limit, totalPages }',
+  })
   findAll(@Query() query: PaginationQueryDto) {
     return this.movies.findAll(query);
   }
@@ -38,10 +41,15 @@ export class MoviesController {
   }
 
   @Get(':movieId/theatres/:theatreId/screenings')
-  @ApiOperation({ summary: 'List screening timeslots for a movie at a specific theatre' })
+  @ApiOperation({
+    summary: 'List screening timeslots for a movie at a specific theatre',
+  })
   @ApiParam({ name: 'movieId', type: Number })
   @ApiParam({ name: 'theatreId', type: Number })
-  @ApiResponse({ status: 200, description: 'Array of screenings with auditorium info' })
+  @ApiResponse({
+    status: 200,
+    description: 'Array of screenings with auditorium info',
+  })
   @ApiResponse({ status: 404, description: 'Movie or theatre not found' })
   findScreenings(
     @Param('movieId', ParseIntPipe) movieId: number,

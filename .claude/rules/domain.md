@@ -1,6 +1,7 @@
 # Domain Models & Relationships
 
 ## Models
+
 - **User** — Authenticated user. Has email + hashed password + `role` (string: `USER` | `ADMIN`, default `USER`).
 - **Movie** — Title, description, duration in minutes.
 - **Theatre** — Cinema location with address.
@@ -11,6 +12,7 @@
 - **BookingSeat** — Join between a Booking and a Seat. Carries screeningId for the DB-level uniqueness constraint.
 
 ## Relationships
+
 - Theatre → many Auditoriums
 - Auditorium → many Seats, many Screenings
 - Movie → many Screenings
@@ -20,6 +22,7 @@
 - BookingSeat → one Booking, one Seat
 
 ## Booking Statuses
+
 ```
 HOLD       — seats reserved, pending payment/confirmation (15 min TTL)
 CONFIRMED  — booking finalised
@@ -28,25 +31,27 @@ EXPIRED    — hold TTL passed without confirmation
 ```
 
 ## Auth Rules
+
 No global guard — routes are public by default.
 
 - `@UseGuards(JwtGuard)` — requires a valid JWT (any authenticated user)
 - `@UseGuards(AdminGuard)` — requires a valid JWT **and** `role === 'ADMIN'`; it is a single combined guard, no need to stack both
 
-| Endpoint group | Guard |
-|---|---|
-| `auth/register`, `auth/login` | None |
-| `auth/profile` | `JwtGuard` |
-| `movies/*` | None |
-| `theatres/*` reads | None |
-| `theatres/*` writes | `AdminGuard` |
-| `auditoriums/*` reads | None |
-| `auditoriums/*` writes | `AdminGuard` |
-| `screenings/*` reads | None |
-| `screenings/*` writes | `AdminGuard` |
-| `bookings/*` | `JwtGuard` |
+| Endpoint group                | Guard        |
+| ----------------------------- | ------------ |
+| `auth/register`, `auth/login` | None         |
+| `auth/profile`                | `JwtGuard`   |
+| `movies/*`                    | None         |
+| `theatres/*` reads            | None         |
+| `theatres/*` writes           | `AdminGuard` |
+| `auditoriums/*` reads         | None         |
+| `auditoriums/*` writes        | `AdminGuard` |
+| `screenings/*` reads          | None         |
+| `screenings/*` writes         | `AdminGuard` |
+| `bookings/*`                  | `JwtGuard`   |
 
 **Enums (code-only, not in DB):**
+
 - `Role` — `src/modules/auth/enums/role.enum.ts` (`USER`, `ADMIN`)
 - `SeatType` — `src/modules/auditoriums/enums/seat-type.enum.ts` (`STANDARD`, `VIP`)
 - `SeatStatus` — `src/modules/auditoriums/enums/seat-status.enum.ts` (`ACTIVE`, `INACTIVE`, `DELETED`)
@@ -54,5 +59,6 @@ No global guard — routes are public by default.
 `npx prisma db seed` upserts an admin (`admin@example.com` / `admin12345`; override with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). To promote anyone else: set `role = 'ADMIN'` in the DB (no promotion endpoint yet). The role is baked into the JWT, so re-login after a change.
 
 ## Schema Location
+
 `prisma/schema.prisma` — source of truth.
 Generated client: `src/generated/prisma`.

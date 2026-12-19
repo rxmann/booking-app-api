@@ -1,18 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
-import {
-  CurrentUser,
-  type JwtPayload,
-} from './decorators/current-user.decorator.js';
+import { CurrentUser, type JwtPayload } from './decorators/current-user.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
 import { JwtGuard } from './guards/jwt.guard.js';
 import { RegisterDto } from './dto/register.dto.js';

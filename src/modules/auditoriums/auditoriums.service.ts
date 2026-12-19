@@ -13,7 +13,9 @@ export class AuditoriumsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByTheatre(theatreId: number) {
-    const theatre = await this.prisma.theatre.findUnique({ where: { id: theatreId } });
+    const theatre = await this.prisma.theatre.findUnique({
+      where: { id: theatreId },
+    });
     if (!theatre) throw new ResourceNotFoundException('Theatre', theatreId);
 
     return this.prisma.auditorium.findMany({
@@ -24,7 +26,9 @@ export class AuditoriumsService {
   }
 
   async create(theatreId: number, dto: CreateAuditoriumDto) {
-    const theatre = await this.prisma.theatre.findUnique({ where: { id: theatreId } });
+    const theatre = await this.prisma.theatre.findUnique({
+      where: { id: theatreId },
+    });
     if (!theatre) throw new ResourceNotFoundException('Theatre', theatreId);
 
     return this.prisma.auditorium.create({
@@ -34,7 +38,9 @@ export class AuditoriumsService {
   }
 
   async update(id: number, dto: UpdateAuditoriumDto) {
-    const auditorium = await this.prisma.auditorium.findUnique({ where: { id } });
+    const auditorium = await this.prisma.auditorium.findUnique({
+      where: { id },
+    });
     if (!auditorium) throw new ResourceNotFoundException('Auditorium', id);
 
     return this.prisma.auditorium.update({
@@ -51,14 +57,19 @@ export class AuditoriumsService {
     });
     if (!auditorium) throw new ResourceNotFoundException('Auditorium', id);
     if (auditorium._count.screenings > 0) {
-      throw new AppException('Remove all screenings before deleting the auditorium', HttpStatus.CONFLICT);
+      throw new AppException(
+        'Remove all screenings before deleting the auditorium',
+        HttpStatus.CONFLICT,
+      );
     }
 
     await this.prisma.auditorium.delete({ where: { id } });
   }
 
   async createSeats(id: number, dto: CreateSeatsDto) {
-    const auditorium = await this.prisma.auditorium.findUnique({ where: { id } });
+    const auditorium = await this.prisma.auditorium.findUnique({
+      where: { id },
+    });
     if (!auditorium) throw new ResourceNotFoundException('Auditorium', id);
 
     const incoming = dto.seats.map((s) => ({
@@ -98,7 +109,9 @@ export class AuditoriumsService {
   }
 
   async findSeats(id: number) {
-    const auditorium = await this.prisma.auditorium.findUnique({ where: { id } });
+    const auditorium = await this.prisma.auditorium.findUnique({
+      where: { id },
+    });
     if (!auditorium) throw new ResourceNotFoundException('Auditorium', id);
 
     return this.prisma.seat.findMany({
@@ -132,7 +145,9 @@ export class AuditoriumsService {
   }
 
   async clearSeats(id: number) {
-    const auditorium = await this.prisma.auditorium.findUnique({ where: { id } });
+    const auditorium = await this.prisma.auditorium.findUnique({
+      where: { id },
+    });
     if (!auditorium) throw new ResourceNotFoundException('Auditorium', id);
     await this.assertNoUpcomingBookings({ auditoriumId: id });
 
@@ -165,7 +180,10 @@ export class AuditoriumsService {
       },
     });
     if (blocking > 0) {
-      throw new AppException('Seats have upcoming bookings; cancel them first', HttpStatus.CONFLICT);
+      throw new AppException(
+        'Seats have upcoming bookings; cancel them first',
+        HttpStatus.CONFLICT,
+      );
     }
   }
 }

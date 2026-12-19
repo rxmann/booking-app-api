@@ -20,7 +20,7 @@ export class CreateScreeningDto {
   @IsDateString()
   endsAt: string;
 
-  @ApiProperty({ example: 350.00, minimum: 0 })
+  @ApiProperty({ example: 350.0, minimum: 0 })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   price: number;

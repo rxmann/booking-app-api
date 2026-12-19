@@ -43,7 +43,10 @@ export class TheatresController {
 
   @Get()
   @ApiOperation({ summary: 'List theatres (paginated)' })
-  @ApiResponse({ status: 200, description: 'Paginated theatres with address: { items, total, page, limit, totalPages }' })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated theatres with address: { items, total, page, limit, totalPages }',
+  })
   findAll(@Query() query: PaginationQueryDto) {
     return this.theatres.findAll(query);
   }
@@ -74,7 +77,9 @@ export class TheatresController {
   @UseGuards(AdminGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete a theatre (admin) — must have no auditoriums' })
+  @ApiOperation({
+    summary: 'Delete a theatre (admin) — must have no auditoriums',
+  })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 204, description: 'Deleted' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -88,7 +93,10 @@ export class TheatresController {
   @Get(':theatreId/auditoriums')
   @ApiOperation({ summary: 'List auditoriums in a theatre' })
   @ApiParam({ name: 'theatreId', type: Number })
-  @ApiResponse({ status: 200, description: 'Array of auditoriums with seat count' })
+  @ApiResponse({
+    status: 200,
+    description: 'Array of auditoriums with seat count',
+  })
   @ApiResponse({ status: 404, description: 'Theatre not found' })
   findAuditoriums(@Param('theatreId', ParseIntPipe) theatreId: number) {
     return this.auditoriums.findByTheatre(theatreId);
