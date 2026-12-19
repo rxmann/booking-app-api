@@ -13,7 +13,10 @@ import {
 import { SeatType } from '../enums/seat-type.enum.js';
 
 export class SeatItemDto {
-  @ApiProperty({ example: 'A', description: 'Row label (single uppercase letter)' })
+  @ApiProperty({
+    example: 'A',
+    description: 'Row label (single uppercase letter)',
+  })
   @IsString()
   @Length(1, 1)
   row: string;

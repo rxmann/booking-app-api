@@ -1,8 +1,4 @@
-import {
-  UnprocessableEntityException,
-  ValidationError,
-  ValidationPipe,
-} from '@nestjs/common';
+import { UnprocessableEntityException, ValidationError, ValidationPipe } from '@nestjs/common';
 
 export const AppValidationPipe = new ValidationPipe({
   whitelist: true,

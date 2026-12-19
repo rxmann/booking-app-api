@@ -12,7 +12,17 @@ import { AuditoriumsModule } from './modules/auditoriums/auditoriums.module.js';
 import { CommonModule } from './modules/common/common.module.js';
 
 @Module({
-  imports: [CommonModule, ConfigModule, PrismaModule, AuthModule, MoviesModule, ScreeningsModule, BookingsModule, TheatresModule, AuditoriumsModule],
+  imports: [
+    CommonModule,
+    ConfigModule,
+    PrismaModule,
+    AuthModule,
+    MoviesModule,
+    ScreeningsModule,
+    BookingsModule,
+    TheatresModule,
+    AuditoriumsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

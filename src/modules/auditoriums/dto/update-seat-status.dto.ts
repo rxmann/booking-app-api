@@ -6,7 +6,8 @@ export class UpdateSeatStatusDto {
   @ApiProperty({
     enum: [SeatStatus.ACTIVE, SeatStatus.INACTIVE],
     example: SeatStatus.INACTIVE,
-    description: 'INACTIVE blocks new bookings (maintenance); ACTIVE re-enables. Use DELETE to remove a seat.',
+    description:
+      'INACTIVE blocks new bookings (maintenance); ACTIVE re-enables. Use DELETE to remove a seat.',
   })
   @IsIn([SeatStatus.ACTIVE, SeatStatus.INACTIVE])
   status: SeatStatus.ACTIVE | SeatStatus.INACTIVE;

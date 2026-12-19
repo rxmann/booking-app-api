@@ -1,10 +1,4 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpStatus,
-  Logger,
-} from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { ErrorResponse } from '../types/error-response.type.js';
@@ -67,12 +61,13 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         return {
           status: HttpStatus.NOT_FOUND,
           message:
-            typeof exception.meta?.cause === 'string'
-              ? exception.meta.cause
-              : 'Record not found',
+            typeof exception.meta?.cause === 'string' ? exception.meta.cause : 'Record not found',
         };
       default:
-        return { status: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Database error' };
+        return {
+          status: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: 'Database error',
+        };
     }
   }
 }

@@ -87,7 +87,10 @@ export class TheatresService {
     });
     if (!theatre) throw new ResourceNotFoundException('Theatre', id);
     if (theatre._count.auditoriums > 0) {
-      throw new AppException('Remove all auditoriums before deleting the theatre', HttpStatus.CONFLICT);
+      throw new AppException(
+        'Remove all auditoriums before deleting the theatre',
+        HttpStatus.CONFLICT,
+      );
     }
 
     await this.prisma.$transaction(async (tx) => {

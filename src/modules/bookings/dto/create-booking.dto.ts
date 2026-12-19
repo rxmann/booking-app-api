@@ -6,7 +6,11 @@ export class CreateBookingDto {
   @IsInt()
   screeningId: number;
 
-  @ApiProperty({ example: [4, 5, 6], description: 'Seat IDs to hold', type: [Number] })
+  @ApiProperty({
+    example: [4, 5, 6],
+    description: 'Seat IDs to hold',
+    type: [Number],
+  })
   @IsArray()
   @IsInt({ each: true })
   @ArrayMinSize(1)

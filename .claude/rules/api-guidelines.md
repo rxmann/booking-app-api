@@ -3,15 +3,18 @@
 ## Endpoint Status
 
 ### Auth
+
 - [x] `POST /api/v1/auth/register`
 - [x] `POST /api/v1/auth/login`
 - [x] `GET  /api/v1/auth/profile` _(JWT required)_
 
 ### Movies
+
 - [x] `GET /api/v1/movies` — paginated
 - [x] `GET /api/v1/movies/:id`
 
 ### Theatres _(writes: Admin only)_
+
 - [x] `GET    /api/v1/theatres` — paginated
 - [x] `GET    /api/v1/theatres/:id`
 - [x] `POST   /api/v1/theatres`
@@ -19,6 +22,7 @@
 - [x] `DELETE /api/v1/theatres/:id`
 
 ### Auditoriums _(writes: Admin only)_
+
 - [x] `GET    /api/v1/theatres/:theatreId/auditoriums`
 - [x] `POST   /api/v1/theatres/:theatreId/auditoriums`
 - [x] `PATCH  /api/v1/auditoriums/:id`
@@ -30,6 +34,7 @@
 - [x] `DELETE /api/v1/auditoriums/:id/seats` — soft delete all seats
 
 ### Screenings _(writes: Admin only)_
+
 - [x] `GET    /api/v1/screenings` — paginated, optional `?movieId`
 - [x] `GET    /api/v1/screenings/:id`
 - [x] `GET    /api/v1/screenings/:id/seats` — availability
@@ -40,6 +45,7 @@
 - [x] `GET /api/v1/movies/:movieId/theatres/:theatreId/screenings` — timeslots for movie at theatre
 
 ### Bookings
+
 - [x] `POST   /api/v1/bookings` — create hold _(JWT required)_
 - [ ] `PATCH  /api/v1/bookings/:id/confirm` _(JWT required)_
 - [ ] `DELETE /api/v1/bookings/:id` — cancel _(JWT required)_
@@ -61,6 +67,7 @@
 **Response envelope** — controllers return raw data; `ResponseInterceptor` (`common/interceptors`) wraps it as `{ success: true, statusCode, data, timestamp }`. Never build the envelope by hand. Swagger mirrors it automatically (`common/swagger/response-envelope.ts`): `@ApiResponse` only states status + description; 4xx/5xx point to the shared `ErrorResponse` schema and routes with a body get a 422 added.
 
 **Error handling** — services and guards throw only the types in `common/exceptions` (never Nest built-ins):
+
 - `ResourceNotFoundException('Movie', id)` → 404
 - `ValidationException(msg)` → 400 (business-rule failures; DTO failures are 422 from `AppValidationPipe`)
 - `AuthException()` → 401, `AuthException('Forbidden', HttpStatus.FORBIDDEN)` → 403
@@ -75,5 +82,6 @@ Global filters (`common/filters`) shape every error into `{ success: false, stat
 ---
 
 ## Todos
+
 - DTO response mappers / serialization (exclude internal fields consistently)
 - Controller-level response entities / `ClassSerializerInterceptor`

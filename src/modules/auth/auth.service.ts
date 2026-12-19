@@ -44,7 +44,11 @@ export class AuthService {
       throw new AuthException('Invalid credentials');
     }
 
-    const accessToken = this.jwtService.sign({ sub: user.id, email: user.email, role: user.role });
+    const accessToken = this.jwtService.sign({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    });
     return { accessToken };
   }
 

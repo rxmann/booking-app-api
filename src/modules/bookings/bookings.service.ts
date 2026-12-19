@@ -47,7 +47,12 @@ export class BookingsService {
     // PrismaExceptionFilter turns that P2002 into a 409.
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.create({
-        data: { userId, screeningId: dto.screeningId, status: 'HOLD', expiresAt },
+        data: {
+          userId,
+          screeningId: dto.screeningId,
+          status: 'HOLD',
+          expiresAt,
+        },
         select: { id: true, status: true, expiresAt: true, screeningId: true },
       });
 
