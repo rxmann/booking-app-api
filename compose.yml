@@ -1,3 +1,21 @@
+# compose.yml
+# Local development services: Postgres + Redis.
+#
+# Usage:
+#   docker compose up -d                   # start all
+#   docker compose up -d redis             # start Redis only
+#   docker compose logs -f redis           # tail Redis logs
+#   docker compose down                    # stop, keep data
+#   docker compose down -v                 # stop AND wipe data
+#
+# Connect to Redis:
+#   redis-cli -h 127.0.0.1 -p 6379 -a devpassword --no-auth-warning
+#   URL: redis://:devpassword@localhost:6379/0
+#
+# To change the password, set REDIS_PASSWORD in your .env file.
+
+name: movie-booking-redis
+
 services:
   postgres_db:
     image: bitnami/postgresql
@@ -12,5 +30,97 @@ services:
       - playground-volume:/bitnami/postgresql
     restart: always
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: booking-redis
+    restart: unless-stopped
+
+    ports:
+      # Bound to loopback only, so the instance is not exposed to your LAN.
+      - "6379:6379"
+
+    environment:
+      # Used by the healthcheck below. ($$ stops compose from interpolating it.)
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-devpassword}
+
+    # Everything after `redis-server` is a config flag. Equivalent to a redis.conf file.
+    command:
+      - redis-server
+
+      # --- Auth ---
+      # Clients must send AUTH <password> before running commands.
+      - --requirepass
+      - ${REDIS_PASSWORD:-devpassword}
+
+      # --- Memory and eviction ---
+      # Hard memory cap. Eviction only starts once this limit is reached.
+      - --maxmemory
+      - 512mb
+      # noeviction: writes fail with an OOM error when full. Nothing is silently dropped.
+      # Right for booking state and BullMQ, because evicting queue keys breaks jobs.
+      # Switch to allkeys-lru if you later run a separate instance as a pure cache.
+      - --maxmemory-policy
+      - noeviction
+
+      # --- Persistence: RDB snapshots ---
+      # Snapshot when: >=1 key changed in 900s, >=10 in 300s, or >=10000 in 60s.
+      #      - --save
+      #      - "900 1"
+      #      - --save
+      #      - "300 10"
+      #      - --save
+      #      - "60 10000"
+      #      - --dbfilename
+      #      - dump.rdb
+
+      # --- Persistence: AOF (append-only file) ---
+      # Logs every write command. fsync once per second, so at most ~1s of writes
+      # can be lost on a crash. Replayed on restart.
+      #      - --appendonly
+      #      - "yes"
+      #      - --appendfsync
+      #      - everysec
+
+      # --- Misc ---
+      #      - --loglevel
+      #      - notice
+
+    volumes:
+      # Named volume, so data survives container recreation.
+      - redis_data:/data
+
+    healthcheck:
+      # Passes when Redis answers PING with PONG. Single quotes keep the YAML simple.
+      test:
+        [
+          "CMD-SHELL",
+          'redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # Optional web UI for browsing keys and running commands.
+  # Start with: docker compose -f docker-compose-redis.yaml --profile tools up -d
+  # Open http://localhost:5540 and add a connection with host "redis", port 6379, password devpassword.
+  # The host is "redis" because RedisInsight reaches Redis over the compose network.
+  # redisinsight:
+  #   image: redis/redisinsight:latest
+  #   container_name: booking-redisinsight
+  #   profiles: ["tools"]
+  #   restart: unless-stopped
+  #   ports:
+  #     - "127.0.0.1:5540:5540"
+  #   depends_on:
+  #     redis:
+  #       condition: service_healthy
+  #   volumes:
+  #     - redisinsight_data:/data
+
 volumes:
+  redis_data:
   playground-volume:
+
+
+
