@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
-import { applyResponseEnvelopes } from './modules/common/swagger/response-envelope.js';
+import { applyResponseEnvelopes } from '@/common/swagger/response-envelope';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

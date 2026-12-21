@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { Prisma } from '../../../generated/prisma/client.js';
+import { Prisma } from '@/generated/prisma/client';
 import type { ErrorResponse } from '../types/error-response.type.js';
 
 @Catch(Prisma.PrismaClientKnownRequestError)

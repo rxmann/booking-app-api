@@ -1,11 +1,7 @@
 import { Injectable, HttpStatus } from '@nestjs/common';
-import {
-  AppException,
-  ResourceNotFoundException,
-  ValidationException,
-} from '../common/exceptions/index.js';
-import { pageArgs, paginated } from '../common/pagination/paginated.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { AppException, ResourceNotFoundException, ValidationException } from '@/common/exceptions';
+import { pageArgs, paginated } from '@/common/pagination/paginated';
+import { PrismaService } from '@/prisma/prisma.service';
 import { CreateScreeningDto } from './dto/create-screening.dto.js';
 import { ListScreeningsQueryDto } from './dto/list-screenings-query.dto.js';
 import { UpdateScreeningDto } from './dto/update-screening.dto.js';

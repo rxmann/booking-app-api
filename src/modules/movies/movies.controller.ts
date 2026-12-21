@@ -1,6 +1,6 @@
 import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
+import { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
 import { ScreeningsService } from '../screenings/screenings.service.js';
 import { MoviesService } from './movies.service.js';
 

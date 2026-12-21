@@ -1,8 +1,8 @@
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { AppException, ResourceNotFoundException } from '../common/exceptions/index.js';
-import { pageArgs, paginated } from '../common/pagination/paginated.js';
-import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { AppException, ResourceNotFoundException } from '@/common/exceptions';
+import { pageArgs, paginated } from '@/common/pagination/paginated';
+import type { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
+import { PrismaService } from '@/prisma/prisma.service';
 import { CreateTheatreDto } from './dto/create-theatre.dto.js';
 import { UpdateTheatreDto } from './dto/update-theatre.dto.js';
 

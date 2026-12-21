@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ResourceNotFoundException } from '../common/exceptions/index.js';
-import { pageArgs, paginated } from '../common/pagination/paginated.js';
-import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { ResourceNotFoundException } from '@/common/exceptions';
+import { pageArgs, paginated } from '@/common/pagination/paginated';
+import type { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
+import { PrismaService } from '@/prisma/prisma.service';
 
 @Injectable()
 export class MoviesService {

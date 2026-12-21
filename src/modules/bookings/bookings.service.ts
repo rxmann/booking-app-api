@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ResourceNotFoundException, ValidationException } from '../common/exceptions/index.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { ResourceNotFoundException, ValidationException } from '@/common/exceptions';
+import { PrismaService } from '@/prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 
 const HOLD_TTL_MS = 15 * 60 * 1000;

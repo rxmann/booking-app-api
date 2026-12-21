@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { AuthException } from '../../common/exceptions/index.js';
+import { AuthException } from '@/common/exceptions';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 

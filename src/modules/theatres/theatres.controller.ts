@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AdminGuard } from '../auth/guards/admin.guard.js';
-import { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
+import { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
 import { AuditoriumsService } from '../auditoriums/auditoriums.service.js';
 import { CreateAuditoriumDto } from '../auditoriums/dto/create-auditorium.dto.js';
 import { CreateTheatreDto } from './dto/create-theatre.dto.js';

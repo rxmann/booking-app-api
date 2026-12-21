@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsPositive } from 'class-validator';
-import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
+import { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
 
 export class ListScreeningsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Only screenings of this movie' })

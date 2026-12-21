@@ -1,7 +1,7 @@
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { AppException, ResourceNotFoundException } from '../common/exceptions/index.js';
+import { AppException, ResourceNotFoundException } from '@/common/exceptions';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '@/prisma/prisma.service';
 import { CreateAuditoriumDto } from './dto/create-auditorium.dto.js';
 import { CreateSeatsDto } from './dto/create-seats.dto.js';
 import { UpdateAuditoriumDto } from './dto/update-auditorium.dto.js';
