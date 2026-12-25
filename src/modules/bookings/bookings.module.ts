@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bullmq';
 import { AuthModule } from '../auth/auth.module.js';
 import { BookingsController } from './bookings.controller.js';
-import { BookingsService } from './bookings.service.js';
+import { BookingsService, BOOKING_HOLD_QUEUE } from './bookings.service.js';
 import { BookingRedisService } from './services/booking-redis.service.js';
+import { BookingHoldProcessor } from './processors/booking-hold.processor.js';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, BullModule.registerQueue({ name: BOOKING_HOLD_QUEUE })],
   controllers: [BookingsController],
-  providers: [BookingsService, BookingRedisService],
+  providers: [BookingsService, BookingRedisService, BookingHoldProcessor],
 })
 export class BookingsModule {}

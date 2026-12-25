@@ -4,6 +4,7 @@ import { AppService } from './app.service.js';
 import { ConfigModule } from '@/config/config.module';
 import { CommonModule } from '@/common/common.module';
 import { RedisModule } from '@/redis/redis.module';
+import { BullMQModule } from '@/bullmq/bullmq.module';
 import { PrismaModule } from '@/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { MoviesModule } from './modules/movies/movies.module.js';
@@ -17,6 +18,7 @@ import { AuditoriumsModule } from './modules/auditoriums/auditoriums.module.js';
     CommonModule,
     ConfigModule,
     RedisModule,
+    BullMQModule,
     PrismaModule,
     AuthModule,
     MoviesModule,
