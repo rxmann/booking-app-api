@@ -6,6 +6,7 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { ScreeningsService } from '../screenings/screenings.service.js';
 import { BookingRedisService } from './services/booking-redis.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
+import { PayBookingDto } from './dto/pay-booking.dto.js';
 
 export const HOLD_TTL_MS = 15 * 60 * 1000;
 export const BOOKING_HOLD_QUEUE = 'booking-hold';
@@ -77,19 +78,20 @@ export class BookingsService {
   }
 
   /**
-   * Confirm a HOLD booking before it expires.
-   * Uses updateMany with the full predicate so the status flip is atomic —
-   * no TOCTOU window where the expire-hold job could race to EXPIRED between
-   * the read and the write.
+   * Process payment for a HOLD booking, moving it to PAID.
+   * The payment token is a stub — any non-empty value succeeds.
+   * Uses updateMany so the predicate check and status flip are atomic,
+   * eliminating the TOCTOU window where the expire-hold job could race.
    */
-  async confirm(userId: number, bookingId: number) {
+  async pay(userId: number, bookingId: number, _dto: PayBookingDto) {
+    // TODO: replace stub with real payment gateway call before moving to production.
+
     const result = await this.prisma.booking.updateMany({
       where: { id: bookingId, userId, status: 'HOLD', expiresAt: { gt: new Date() } },
-      data: { status: 'CONFIRMED' },
+      data: { status: 'PAID' },
     });
 
     if (result.count === 0) {
-      // Distinguish 404 from 409 so the client gets a meaningful error.
       const booking = await this.prisma.booking.findFirst({
         where: { id: bookingId, userId },
         select: { id: true, status: true },
@@ -97,7 +99,7 @@ export class BookingsService {
       if (!booking) throw new ResourceNotFoundException('Booking', bookingId);
       throw new AppException(
         booking.status === 'HOLD'
-          ? 'Hold has expired'
+          ? 'Payment window has expired — please rebook'
           : `Booking is already ${booking.status.toLowerCase()}`,
         HttpStatus.CONFLICT,
       );
@@ -105,7 +107,7 @@ export class BookingsService {
 
     return this.prisma.booking.findUnique({
       where: { id: bookingId },
-      select: { id: true, status: true, expiresAt: true, screeningId: true },
+      select: { id: true, status: true, screeningId: true },
     });
   }
 
@@ -129,6 +131,7 @@ export class BookingsService {
         HttpStatus.CONFLICT,
       );
     }
+    // TODO: PAID cancellations will need a refund path before this is production-ready.
 
     const seatIds = booking.bookingSeats.map((bs) => bs.seatId);
 

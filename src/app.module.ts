@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConfigModule } from '@/config/config.module';
@@ -17,6 +18,7 @@ import { AuditoriumsModule } from './modules/auditoriums/auditoriums.module.js';
   imports: [
     CommonModule,
     ConfigModule,
+    ScheduleModule.forRoot(),
     RedisModule,
     BullMQModule,
     PrismaModule,

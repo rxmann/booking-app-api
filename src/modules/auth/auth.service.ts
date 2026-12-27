@@ -35,6 +35,7 @@ export class AuthService {
       where: { email: dto.email },
       select: { id: true, email: true, password: true, role: true },
     });
+    console.log(user);
     if (!user) {
       throw new AuthException('Invalid credentials');
     }

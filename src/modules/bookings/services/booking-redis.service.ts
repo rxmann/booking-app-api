@@ -1,41 +1,36 @@
 import { Injectable } from '@nestjs/common';
 import { RedisService } from '@/redis/redis.service';
+import { SeatAvailabilityService } from '@/redis/seat-availability.service';
 
 const HOLD_TTL_SECONDS = 15 * 60;
 
+/**
+ * Owns the booking-hold Redis keys:
+ *   seat:{screeningId}:{seatId}:hold   STRING  "1"  EX 900
+ *
+ * Available-set management (screening:{id}:available) is delegated to
+ * SeatAvailabilityService so that screenings and auditoriums can also drive it.
+ */
 @Injectable()
 export class BookingRedisService {
-  constructor(private readonly redis: RedisService) {}
-
-  /**
-   * Seed the available-seat set for a screening.
-   * Called when a screening is created or on cold-start.
-   * Idempotent: SADD ignores members already in the set.
-   */
-  async addAvailableSeats(screeningId: number, seatIds: number[]): Promise<void> {
-    if (seatIds.length === 0) return;
-    await this.redis.client.sadd(this.availableKey(screeningId), ...seatIds.map(String));
-  }
-
-  /**
-   * Remove seats from the available set (e.g. soft-delete or maintenance toggle).
-   */
-  async removeAvailableSeats(screeningId: number, seatIds: number[]): Promise<void> {
-    if (seatIds.length === 0) return;
-    await this.redis.client.srem(this.availableKey(screeningId), ...seatIds.map(String));
-  }
+  constructor(
+    private readonly redis: RedisService,
+    private readonly seatAvailability: SeatAvailabilityService,
+  ) {}
 
   /**
    * Atomically reserve seats for a screening.
-   * Returns true if ALL seats were available and are now held.
-   * Returns false if ANY seat was already taken — no seats are removed.
+   * Returns true if ALL requested seats were in the available set and are now held.
+   * Returns false if ANY seat was unavailable — no seats are removed.
+   *
+   * The Lua script:
+   *   1. Checks every seat is a member of the available set.
+   *   2. Only if all pass: removes them from the set and sets a per-seat hold key (EX).
    */
   async reserveSeats(screeningId: number, seatIds: number[]): Promise<boolean> {
-    const availableKey = this.availableKey(screeningId);
+    const availableKey = this.seatAvailability.availableKey(screeningId);
     const holdKeys = seatIds.map((id) => this.holdKey(screeningId, id));
 
-    // Lua: check all seats exist in the available set first,
-    // then atomically remove them and set per-seat TTL hold keys.
     const script = `
       local available = KEYS[1]
       local ttl = tonumber(ARGV[1])
@@ -69,24 +64,16 @@ export class BookingRedisService {
   }
 
   /**
-   * Release seats back to the available set (expiry, cancellation, or queue failure).
+   * Release seats back to the available set and remove their hold keys.
+   * Called on booking expiry, cancellation, or a failed hold transaction rollback.
    */
   async releaseSeats(screeningId: number, seatIds: number[]): Promise<void> {
     if (seatIds.length === 0) return;
     const holdKeys = seatIds.map((id) => this.holdKey(screeningId, id));
     await Promise.all([
-      this.redis.client.sadd(this.availableKey(screeningId), ...seatIds.map(String)),
+      this.seatAvailability.addAvailableSeats(screeningId, seatIds),
       this.redis.client.del(...holdKeys),
     ]);
-  }
-
-  async availableSeats(screeningId: number): Promise<number[]> {
-    const members = await this.redis.client.smembers(this.availableKey(screeningId));
-    return members.map(Number);
-  }
-
-  private availableKey(screeningId: number): string {
-    return `screening:${screeningId}:available`;
   }
 
   private holdKey(screeningId: number, seatId: number): string {

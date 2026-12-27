@@ -6,7 +6,6 @@ import {
   HttpStatus,
   Param,
   ParseIntPipe,
-  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -15,6 +14,7 @@ import { CurrentUser, type JwtPayload } from '../auth/decorators/current-user.de
 import { JwtGuard } from '../auth/guards/jwt.guard.js';
 import { BookingsService } from './bookings.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
+import { PayBookingDto } from './dto/pay-booking.dto.js';
 
 @ApiTags('Bookings')
 @ApiBearerAuth()
@@ -25,8 +25,8 @@ export class BookingsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Hold seats for a screening (15 min TTL)' })
-  @ApiResponse({ status: 201, description: 'Hold created' })
+  @ApiOperation({ summary: 'Book seats — creates an internal hold with a 15-min payment window' })
+  @ApiResponse({ status: 201, description: 'Booking created; pay before expiresAt to confirm' })
   @ApiResponse({ status: 400, description: 'Invalid seat or screening' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 409, description: 'One or more seats already booked' })
@@ -34,20 +34,27 @@ export class BookingsController {
     return this.bookings.hold(user.sub, dto);
   }
 
-  @Patch(':id/confirm')
-  @ApiOperation({ summary: 'Confirm a HOLD booking before it expires' })
+  @Post(':id/pay')
+  @ApiOperation({ summary: 'Pay for a booking within the 15-min window' })
   @ApiParam({ name: 'id', type: Number })
-  @ApiResponse({ status: 200, description: 'Booking confirmed' })
+  @ApiResponse({ status: 200, description: 'Payment accepted — booking is now PAID' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Booking not found' })
-  @ApiResponse({ status: 409, description: 'Hold expired or already confirmed/cancelled' })
-  confirm(@CurrentUser() user: JwtPayload, @Param('id', ParseIntPipe) id: number) {
-    return this.bookings.confirm(user.sub, id);
+  @ApiResponse({
+    status: 409,
+    description: 'Payment window expired or booking already paid/cancelled',
+  })
+  pay(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PayBookingDto,
+  ) {
+    return this.bookings.pay(user.sub, id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Cancel a HOLD or CONFIRMED booking' })
+  @ApiOperation({ summary: 'Cancel a HOLD or PAID booking' })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 204, description: 'Booking cancelled' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })

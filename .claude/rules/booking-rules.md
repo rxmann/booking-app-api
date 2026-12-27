@@ -3,11 +3,13 @@
 ## Booking Statuses
 
 ```
-HOLD       — seats reserved, pending confirmation (15 min TTL)
-CONFIRMED  — booking finalised
-CANCELLED  — user cancelled
-EXPIRED    — hold TTL passed without confirmation
+HOLD       — seats reserved, pending payment (15 min TTL); internal state, not shown to users as "HOLD"
+PAID       — payment processed, booking finalised
+CANCELLED  — user cancelled (HOLD or PAID)
+EXPIRED    — 15-min window passed without payment
 ```
+
+The HOLD status is an internal implementation detail. From the user's perspective the booking is either "pending payment" (HOLD), "confirmed" (PAID), "cancelled", or "expired". Never expose the HOLD label in UI copy.
 
 ## DB-Level Concurrency Guard
 
