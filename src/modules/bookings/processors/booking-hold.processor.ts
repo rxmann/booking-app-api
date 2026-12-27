@@ -27,9 +27,17 @@ export class BookingHoldProcessor extends WorkerHost {
 
     const { bookingId, screeningId, seatIds } = job.data;
 
-    const result = await this.prisma.booking.updateMany({
-      where: { id: bookingId, status: 'HOLD' },
-      data: { status: 'EXPIRED' },
+    // Atomically flip status and free the seat rows so they can be rebooked.
+    // updateMany only matches HOLD so a confirmed or already-expired booking is a no-op.
+    const result = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.booking.updateMany({
+        where: { id: bookingId, status: 'HOLD' },
+        data: { status: 'EXPIRED' },
+      });
+      if (updated.count > 0) {
+        await tx.bookingSeat.deleteMany({ where: { bookingId } });
+      }
+      return updated;
     });
 
     if (result.count > 0) {

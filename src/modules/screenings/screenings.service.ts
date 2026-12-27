@@ -4,6 +4,11 @@ import { pageArgs, paginated } from '@/common/pagination/paginated';
 import { PrismaService } from '@/prisma/prisma.service';
 import { CACHE } from '@/redis/cache.config';
 import { CacheService } from '@/redis/cache.service';
+import {
+  SeatAvailabilityService,
+  type SeatRecord,
+  type ScreeningMeta,
+} from '@/redis/seat-availability.service';
 import { CreateScreeningDto } from './dto/create-screening.dto.js';
 import { ListScreeningsQueryDto } from './dto/list-screenings-query.dto.js';
 import { UpdateScreeningDto } from './dto/update-screening.dto.js';
@@ -19,6 +24,7 @@ export class ScreeningsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
+    private readonly seatAvailability: SeatAvailabilityService,
   ) {}
 
   async findAll(query: ListScreeningsQueryDto) {
@@ -65,6 +71,10 @@ export class ScreeningsService {
       },
     });
     await this.cache.invalidate(...INVALIDATES);
+    // Populate meta + available set immediately so the first findSeats and booking are warm.
+    await this.seatAvailability.setMeta(result.id, dto.auditoriumId, startsAt);
+    await this.populateAvailableSet(result.id, dto.auditoriumId);
+    await this.seatAvailability.expireScreeningKeysAt(result.id, startsAt);
     return result;
   }
 
@@ -121,6 +131,18 @@ export class ScreeningsService {
       },
     });
     await this.cache.invalidate(...INVALIDATES);
+    // Always refresh meta (startsAt or auditoriumId may have changed).
+    await this.seatAvailability.setMeta(id, auditoriumId, startsAt);
+    // Reset EXPIREAT to the new startsAt (or re-arm it if only auditoriumId changed).
+    await this.seatAvailability.expireScreeningKeysAt(id, startsAt);
+    // Auditorium changed → different seat set; rebuild available from scratch.
+    if (dto.auditoriumId && dto.auditoriumId !== existing.auditoriumId) {
+      await this.seatAvailability.deleteAvailableSet(id);
+      await this.populateAvailableSet(id, auditoriumId);
+      // expireScreeningKeysAt already armed above; populateAvailableSet creates a new
+      // available key so we re-arm its TTL as well.
+      await this.seatAvailability.expireScreeningKeysAt(id, startsAt);
+    }
     return result;
   }
 
@@ -163,6 +185,10 @@ export class ScreeningsService {
 
     await this.prisma.screening.delete({ where: { id } });
     await this.cache.invalidate(...INVALIDATES);
+    await Promise.all([
+      this.seatAvailability.deleteMeta(id),
+      this.seatAvailability.deleteAvailableSet(id),
+    ]);
   }
 
   async findTheatresForMovie(movieId: number) {
@@ -284,35 +310,105 @@ export class ScreeningsService {
     });
   }
 
+  /**
+   * Ensure the screening's Redis keys (meta + available set) are populated.
+   * Returns the meta. Used by the booking flow so it doesn't need a DB round-trip
+   * on the hot path — only on cold start (Redis wiped or first request ever).
+   */
+  async ensureCacheWarm(screeningId: number): Promise<ScreeningMeta> {
+    let meta = await this.seatAvailability.getMeta(screeningId);
+    if (!meta) meta = await this.coldStartRebuild(screeningId);
+    return meta;
+  }
+
+  /**
+   * Returns seat layout with live availability.
+   *
+   * Hot path (Redis warm): 2 Redis calls — layout GET + available SMEMBERS.
+   * Cold start (meta missing): 3 DB queries to rebuild, then Redis-first from then on.
+   */
   async findSeats(screeningId: number) {
+    // 1. Meta → auditoriumId + startsAt. Missing = cold start (Redis wiped or first request).
+    let meta = await this.seatAvailability.getMeta(screeningId);
+    if (!meta) {
+      meta = await this.coldStartRebuild(screeningId);
+    }
+
+    // 2. Seat layout (all non-deleted seats). Rebuilds from DB on cache miss.
+    let layout = await this.seatAvailability.getLayout(meta.auditoriumId);
+    if (!layout) {
+      layout = await this.rebuildLayout(meta.auditoriumId);
+    }
+
+    // 3. Available set (live, managed by booking flow + expiry jobs).
+    const availableSet = new Set(await this.seatAvailability.getAvailableSeats(screeningId));
+
+    return layout.map((s) => ({
+      ...s,
+      available: s.status === 'ACTIVE' && availableSet.has(s.id),
+    }));
+  }
+
+  // ── private helpers: cold-start and layout rebuild ──────────────────────────
+
+  /**
+   * Rebuild meta + available set from DB when Redis has no record of this screening.
+   * Concurrent callers are safe: SADD and HSET are both idempotent.
+   */
+  private async coldStartRebuild(screeningId: number) {
     const screening = await this.prisma.screening.findUnique({
       where: { id: screeningId },
-      select: { auditoriumId: true },
+      select: { auditoriumId: true, startsAt: true },
     });
     if (!screening) throw new ResourceNotFoundException('Screening', screeningId);
 
-    const takenSeatIds = await this.prisma.bookingSeat
-      .findMany({
-        where: {
-          screeningId,
-          booking: { status: { in: ['HOLD', 'CONFIRMED'] } },
-        },
-        select: { seatId: true },
-      })
-      .then((rows) => new Set(rows.map((r) => r.seatId)));
+    // Seats currently taken by an active hold or confirmed booking.
+    const takenIds = new Set(
+      await this.prisma.bookingSeat
+        .findMany({
+          where: { screeningId, booking: { status: { in: ['HOLD', 'CONFIRMED'] } } },
+          select: { seatId: true },
+        })
+        .then((rows) => rows.map((r) => r.seatId)),
+    );
 
+    const availableIds = await this.prisma.seat
+      .findMany({
+        where: { auditoriumId: screening.auditoriumId, status: 'ACTIVE' },
+        select: { id: true },
+      })
+      .then((rows) => rows.map((r) => r.id).filter((id) => !takenIds.has(id)));
+
+    await this.seatAvailability.setMeta(screeningId, screening.auditoriumId, screening.startsAt);
+    if (availableIds.length > 0) {
+      await this.seatAvailability.addAvailableSeats(screeningId, availableIds);
+    }
+    await this.seatAvailability.expireScreeningKeysAt(screeningId, screening.startsAt);
+
+    return { auditoriumId: screening.auditoriumId, startsAt: screening.startsAt };
+  }
+
+  /** Rebuild the auditorium layout cache from DB. */
+  private async rebuildLayout(auditoriumId: number): Promise<SeatRecord[]> {
     const seats = await this.prisma.seat.findMany({
-      where: {
-        auditoriumId: screening.auditoriumId,
-        status: { not: 'DELETED' },
-      },
+      where: { auditoriumId, status: { not: 'DELETED' } },
       orderBy: [{ row: 'asc' }, { number: 'asc' }],
       select: { id: true, row: true, number: true, type: true, status: true },
     });
+    await this.seatAvailability.setLayout(auditoriumId, seats);
+    return seats;
+  }
 
-    return seats.map((s) => ({
-      ...s,
-      available: s.status === 'ACTIVE' && !takenSeatIds.has(s.id),
-    }));
+  /**
+   * Load all ACTIVE seats for an auditorium and add them to the screening's available set.
+   * Called on screening create and when the auditorium changes on update.
+   */
+  private async populateAvailableSet(screeningId: number, auditoriumId: number): Promise<void> {
+    const seatIds = await this.prisma.seat
+      .findMany({ where: { auditoriumId, status: 'ACTIVE' }, select: { id: true } })
+      .then((rows) => rows.map((r) => r.id));
+    if (seatIds.length > 0) {
+      await this.seatAvailability.addAvailableSeats(screeningId, seatIds);
+    }
   }
 }

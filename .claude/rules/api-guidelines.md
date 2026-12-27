@@ -47,8 +47,8 @@
 ### Bookings
 
 - [x] `POST   /api/v1/bookings` — create hold _(JWT required)_
-- [ ] `PATCH  /api/v1/bookings/:id/confirm` _(JWT required)_
-- [ ] `DELETE /api/v1/bookings/:id` — cancel _(JWT required)_
+- [x] `PATCH  /api/v1/bookings/:id/confirm` _(JWT required)_
+- [x] `DELETE /api/v1/bookings/:id` — cancel _(JWT required)_
 
 ---
 
