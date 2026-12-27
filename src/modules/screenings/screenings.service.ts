@@ -2,62 +2,32 @@ import { Injectable, HttpStatus } from '@nestjs/common';
 import { AppException, ResourceNotFoundException, ValidationException } from '@/common/exceptions';
 import { pageArgs, paginated } from '@/common/pagination/paginated';
 import { PrismaService } from '@/prisma/prisma.service';
+import { CACHE } from '@/redis/cache.config';
+import { CacheService } from '@/redis/cache.service';
 import { CreateScreeningDto } from './dto/create-screening.dto.js';
 import { ListScreeningsQueryDto } from './dto/list-screenings-query.dto.js';
 import { UpdateScreeningDto } from './dto/update-screening.dto.js';
 
+const moviesNs = CACHE.movies.ns;
+const { ns, theatres: THEATRES_TTL, timeslots: TIMESLOTS_TTL } = CACHE.movies;
+const { ns: screeningsNs, list: LIST_TTL, detail: DETAIL_TTL } = CACHE.screenings;
+// Screening writes affect both the screenings list and movie-discovery endpoints.
+const INVALIDATES = [screeningsNs, moviesNs];
+
 @Injectable()
 export class ScreeningsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   async findAll(query: ListScreeningsQueryDto) {
-    const where = query.movieId ? { movieId: query.movieId } : undefined;
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.screening.findMany({
-        where,
-        ...pageArgs(query),
-        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-        select: {
-          id: true,
-          startsAt: true,
-          endsAt: true,
-          price: true,
-          movie: { select: { id: true, title: true } },
-          auditorium: {
-            select: {
-              id: true,
-              name: true,
-              theatre: { select: { id: true, name: true } },
-            },
-          },
-        },
-      }),
-      this.prisma.screening.count({ where }),
-    ]);
-    return paginated(items, total, query);
+    const key = `list:${query.movieId ?? 'all'}:${query.page}:${query.limit}`;
+    return this.cache.getOrSet(screeningsNs, key, LIST_TTL, () => this.fetchAll(query));
   }
 
   async findOne(id: number) {
-    const screening = await this.prisma.screening.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        startsAt: true,
-        endsAt: true,
-        price: true,
-        createdAt: true,
-        movie: { select: { id: true, title: true, durationMin: true } },
-        auditorium: {
-          select: {
-            id: true,
-            name: true,
-            theatre: { select: { id: true, name: true } },
-          },
-        },
-      },
-    });
-    if (!screening) throw new ResourceNotFoundException('Screening', id);
-    return screening;
+    return this.cache.getOrSet(screeningsNs, `detail:${id}`, DETAIL_TTL, () => this.fetchOne(id));
   }
 
   async create(dto: CreateScreeningDto) {
@@ -77,7 +47,7 @@ export class ScreeningsService {
     if (overlap)
       throw new AppException('Auditorium already booked in this time slot', HttpStatus.CONFLICT);
 
-    return this.prisma.screening.create({
+    const result = await this.prisma.screening.create({
       data: {
         movieId: dto.movieId,
         auditoriumId: dto.auditoriumId,
@@ -94,6 +64,8 @@ export class ScreeningsService {
         auditoriumId: true,
       },
     });
+    await this.cache.invalidate(...INVALIDATES);
+    return result;
   }
 
   async update(id: number, dto: UpdateScreeningDto) {
@@ -130,7 +102,7 @@ export class ScreeningsService {
     if (overlap)
       throw new AppException('Auditorium already booked in this time slot', HttpStatus.CONFLICT);
 
-    return this.prisma.screening.update({
+    const result = await this.prisma.screening.update({
       where: { id },
       data: {
         ...(dto.movieId && { movieId: dto.movieId }),
@@ -148,6 +120,8 @@ export class ScreeningsService {
         auditoriumId: true,
       },
     });
+    await this.cache.invalidate(...INVALIDATES);
+    return result;
   }
 
   private assertStartsInFuture(startsAt: Date) {
@@ -188,9 +162,74 @@ export class ScreeningsService {
     }
 
     await this.prisma.screening.delete({ where: { id } });
+    await this.cache.invalidate(...INVALIDATES);
   }
 
   async findTheatresForMovie(movieId: number) {
+    return this.cache.getOrSet(ns, `theatres:${movieId}`, THEATRES_TTL, () =>
+      this.fetchTheatresForMovie(movieId),
+    );
+  }
+
+  async findScreeningsForMovieAtTheatre(movieId: number, theatreId: number) {
+    return this.cache.getOrSet(ns, `timeslots:${movieId}:${theatreId}`, TIMESLOTS_TTL, () =>
+      this.fetchScreeningsForMovieAtTheatre(movieId, theatreId),
+    );
+  }
+
+  // ── private DB loaders ────────────────────────────────────────────────────
+
+  private async fetchAll(query: ListScreeningsQueryDto) {
+    const where = query.movieId ? { movieId: query.movieId } : undefined;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.screening.findMany({
+        where,
+        ...pageArgs(query),
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          startsAt: true,
+          endsAt: true,
+          price: true,
+          movie: { select: { id: true, title: true } },
+          auditorium: {
+            select: {
+              id: true,
+              name: true,
+              theatre: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.screening.count({ where }),
+    ]);
+    return paginated(items, total, query);
+  }
+
+  private async fetchOne(id: number) {
+    const screening = await this.prisma.screening.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        price: true,
+        createdAt: true,
+        movie: { select: { id: true, title: true, durationMin: true } },
+        auditorium: {
+          select: {
+            id: true,
+            name: true,
+            theatre: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+    if (!screening) throw new ResourceNotFoundException('Screening', id);
+    return screening;
+  }
+
+  private async fetchTheatresForMovie(movieId: number) {
     const movie = await this.prisma.movie.findUnique({
       where: { id: movieId },
     });
@@ -220,7 +259,7 @@ export class ScreeningsService {
       .filter((t) => (seen.has(t.id) ? false : seen.add(t.id)));
   }
 
-  async findScreeningsForMovieAtTheatre(movieId: number, theatreId: number) {
+  private async fetchScreeningsForMovieAtTheatre(movieId: number, theatreId: number) {
     const [movie, theatre] = await Promise.all([
       this.prisma.movie.findUnique({ where: { id: movieId } }),
       this.prisma.theatre.findUnique({ where: { id: theatreId } }),
