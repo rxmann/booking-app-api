@@ -1,18 +1,46 @@
-import { Injectable } from '@nestjs/common';
-import { ResourceNotFoundException, ValidationException } from '@/common/exceptions';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { AppException, ResourceNotFoundException, ValidationException } from '@/common/exceptions';
 import { PrismaService } from '@/prisma/prisma.service';
+import { BookingRedisService } from './services/booking-redis.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 
-const HOLD_TTL_MS = 15 * 60 * 1000;
+export const HOLD_TTL_MS = 15 * 60 * 1000;
+export const BOOKING_HOLD_QUEUE = 'booking-hold';
 
 @Injectable()
 export class BookingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bookingRedis: BookingRedisService,
+    @InjectQueue(BOOKING_HOLD_QUEUE) private readonly holdQueue: Queue,
+  ) {}
 
   async hold(userId: number, dto: CreateBookingDto) {
     const { auditoriumId } = await this.assertScreeningBookable(dto.screeningId);
     await this.assertSeatsBookable(dto.seatIds, auditoriumId);
-    return this.createHold(userId, dto);
+
+    const reserved = await this.bookingRedis.reserveSeats(dto.screeningId, dto.seatIds);
+    if (!reserved) {
+      throw new AppException('One or more seats are no longer available', HttpStatus.CONFLICT);
+    }
+
+    let booking: { id: number; status: string; expiresAt: Date; screeningId: number };
+    try {
+      booking = await this.createHold(userId, dto);
+    } catch (err) {
+      await this.bookingRedis.releaseSeats(dto.screeningId, dto.seatIds);
+      throw err;
+    }
+
+    await this.holdQueue.add(
+      'expire-hold',
+      { bookingId: booking.id, screeningId: dto.screeningId, seatIds: dto.seatIds },
+      { delay: HOLD_TTL_MS },
+    );
+
+    return booking;
   }
 
   private async assertScreeningBookable(screeningId: number) {

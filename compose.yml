@@ -105,22 +105,19 @@ services:
   # Start with: docker compose -f docker-compose-redis.yaml --profile tools up -d
   # Open http://localhost:5540 and add a connection with host "redis", port 6379, password devpassword.
   # The host is "redis" because RedisInsight reaches Redis over the compose network.
-  # redisinsight:
-  #   image: redis/redisinsight:latest
-  #   container_name: booking-redisinsight
-  #   profiles: ["tools"]
-  #   restart: unless-stopped
-  #   ports:
-  #     - "127.0.0.1:5540:5540"
-  #   depends_on:
-  #     redis:
-  #       condition: service_healthy
-  #   volumes:
-  #     - redisinsight_data:/data
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: booking-redisinsight
+    profiles: ["tools"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5540:5540"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - redisinsight_data:/data
 
 volumes:
   redis_data:
   playground-volume:
-
-
-
