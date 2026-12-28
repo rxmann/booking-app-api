@@ -2,13 +2,15 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { AppException, ResourceNotFoundException, ValidationException } from '@/common/exceptions';
+import { pageArgs, paginated } from '@/common/pagination/paginated';
+import { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { ScreeningsService } from '../screenings/screenings.service.js';
 import { BookingRedisService } from './services/booking-redis.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 import { PayBookingDto } from './dto/pay-booking.dto.js';
 
-export const HOLD_TTL_MS = 15 * 60 * 1000;
+export const HOLD_TTL_MS = 2 * 60 * 1000;
 export const BOOKING_HOLD_QUEUE = 'booking-hold';
 
 @Injectable()
@@ -19,6 +21,46 @@ export class BookingsService {
     private readonly screenings: ScreeningsService,
     @InjectQueue(BOOKING_HOLD_QUEUE) private readonly holdQueue: Queue,
   ) {}
+
+  async findAll(userId: number, query: PaginationQueryDto) {
+    const { skip, take } = pageArgs(query);
+    const [items, total] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: { userId },
+        skip,
+        take,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          status: true,
+          expiresAt: true,
+          createdAt: true,
+          screening: {
+            select: {
+              id: true,
+              startsAt: true,
+              endsAt: true,
+              price: true,
+              movie: { select: { id: true, title: true, durationMinutes: true } },
+            },
+          },
+          bookingSeats: {
+            select: { seat: { select: { id: true, row: true, number: true } } },
+          },
+        },
+      }),
+      this.prisma.booking.count({ where: { userId } }),
+    ]);
+
+    return paginated(
+      items.map(({ bookingSeats, ...rest }) => ({
+        ...rest,
+        seats: bookingSeats.map((bs) => bs.seat),
+      })),
+      total,
+      query,
+    );
+  }
 
   /**
    * Reserve seats for a screening.

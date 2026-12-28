@@ -2,13 +2,16 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
+import { PaginationQueryDto } from '@/common/pagination/pagination-query.dto';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type JwtPayload } from '../auth/decorators/current-user.decorator.js';
 import { JwtGuard } from '../auth/guards/jwt.guard.js';
@@ -22,6 +25,13 @@ import { PayBookingDto } from './dto/pay-booking.dto.js';
 @UseGuards(JwtGuard)
 export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
+
+  @Get()
+  @ApiOperation({ summary: "List the authenticated user's bookings" })
+  @ApiResponse({ status: 200, description: 'Paginated bookings with movie and seat info' })
+  findAll(@CurrentUser() user: JwtPayload, @Query() query: PaginationQueryDto) {
+    return this.bookings.findAll(user.sub, query);
+  }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
